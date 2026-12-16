@@ -48,6 +48,7 @@ def test_cycles_and_missing_links():
     files = {k: scan(k + ".csv", b"quantity\n1") for k in "abcdef"}
     for k, up in zip(files, ["b", "a", "b", "z", "", "e"]):
         files[k]["links"] = list(up)
+        files[k]["meta"] = dict.fromkeys(files[k]["meta"], "ok")
     result = assess(files)
     assert result == {"order": ["e", "f"], "cycles": [["a", "b"]]}
     assert "Review upstream: z" in files["d"]["issues"]

@@ -73,3 +73,31 @@ def test_batch_dedup(client):
     assert client.post("/api/upload", files={"files": ("A.csv", b"id\n2")}).is_success
     versions = client.get("/api").json()["versions"]
     assert len(versions["A.csv"]) == 2 and len(versions["B.csv"]) == 1
+
+
+def test_changed_candidate(client):
+    client.post("/api/run")
+    assert decision(client, 2, "Approve") == 200
+    (store.ROOT / "run-2.csv").write_bytes(b"changed")
+    assert decision(client, 2, "Publish", "Release manager") == 422
+
+
+def test_uploaded_workbook_and_ledger(client):
+    from openpyxl import Workbook
+
+    b = Workbook()
+    b.active.append("order_id sku quantity price discount revenue".split())
+    b.active.append(["X", "A", 100, 10, "=IF(C2>=100,10,0)", "=C2*D2-E2"])
+    file = BytesIO()
+    b.save(file)
+    assert client.post(
+        "/api/upload", files={"files": ("Custom.xlsx", file.getvalue())}
+    ).is_success
+    source = client.get("/api").json()["files"]["Custom.xlsx"]
+    source.update(actor="Data steward", meta=dict.fromkeys(source["meta"], "sample"))
+    assert client.post("/api/catalog", json=source).is_success
+    url = "/api/run?name=Custom.xlsx"
+    assert client.post(url).status_code == 422
+    ledger = b"order_id,quantity,discount,revenue\nX,100,10,990\n"
+    assert client.post(url, files={"ledger": ("ref.csv", ledger)}).is_success
+    assert client.get("/api").json()["runs"][0]["passed"]

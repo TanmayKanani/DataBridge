@@ -1,4 +1,5 @@
 import csv
+import json
 import hashlib
 import os
 import secrets
@@ -72,6 +73,8 @@ def fingerprint(state, name):
 
 def validate(state, name, ledger, inject, dataset=None):
     f = state["files"][name]
+    if not name.lower().endswith(".xlsx"):
+        raise ValueError("Pricing requires an Excel workbook")
     rows, rules = pricing.inputs((store.ROOT / f["sha"]).read_bytes(), f)
     expected = pricing.reference(ledger)
     actual, sql, table = pricing.execute(rows, rules, inject, dataset)
@@ -95,6 +98,7 @@ def validate(state, name, ledger, inject, dataset=None):
             id=run_id,
             name=name,
             sql=sql,
+            output_hash=hashlib.sha256(path.read_bytes()).hexdigest(),
             formulas=[p["excel"] for p in rules.values()],
             table=table,
             engine="BigQuery" if dataset else "DuckDB",
@@ -173,6 +177,8 @@ def edit(data: Edit):
     ):
         raise ValueError("Complete classification and reviewer")
     with store.workspace() as state:
+        if data.name not in state["files"]:
+            raise ValueError("Unknown source")
         f = state["files"][data.name]
         store.audit(
             state, data.actor, f"Updated {f['category']} → {data.category}", data.name
@@ -210,8 +216,21 @@ def run(
     with store.workspace() as state:
         if name not in state["files"]:
             raise ValueError("Unknown source")
+        if not ledger and state["files"][name]["version"] > 1:
+            raise ValueError("Attach the updated reference CSV")
         validate(state, name, raw, inject, dataset)
     return True
+
+
+def verified_output(state, id):
+    run = next(r for r in state["runs"] if r["id"] == id)
+    path = store.ROOT / f"run-{id}.csv"
+    if not path.exists():
+        raise ValueError("Candidate missing")
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != run["output_hash"]:
+        raise ValueError("Candidate changed. Validate again.")
+    return raw
 
 
 @app.post("/api/decision")
@@ -235,11 +254,11 @@ def decide(id: int, action: str, actor: str, x_role_key: str = Header("")):
         if action == "Rollback":
             if len(live) < 2 or live[-1] != id:
                 raise ValueError("No prior release")
+            verified_output(state, live[-2])
             live.pop()
         else:
             if r["status"] != ("Pending" if review else "Approved"):
                 raise ValueError("Invalid transition")
-            import json
 
             if (
                 json.dumps(r["sources"], sort_keys=True)
@@ -247,6 +266,8 @@ def decide(id: int, action: str, actor: str, x_role_key: str = Header("")):
                 or state["files"][name]["issues"]
             ):
                 raise ValueError("Source changed. Validate again.")
+            if action != "Reject":
+                verified_output(state, id)
             if review:
                 r.update(
                     status="Approved" if action == "Approve" else "Rejected",
@@ -273,7 +294,7 @@ def live_csv(name: str = DEMO):
         if not versions:
             raise HTTPException(404)
         return Response(
-            (store.ROOT / f"run-{versions[-1]}.csv").read_bytes(),
+            verified_output(state, versions[-1]),
             media_type="text/csv",
             headers={"Content-Disposition": "attachment; filename=published.csv"},
         )

@@ -44,6 +44,8 @@ def inputs(raw, profile):
         if all(x is None for x in r):
             continue
         key, sku, q, p = r[:4]
+        if str(key).lstrip().startswith(("=", "+", "-", "@")):
+            raise ValueError("Unsafe order identifier")
         if not str(key or "").strip() or not str(sku or "").strip() or str(key) in ids:
             raise ValueError(f"Invalid key or SKU at row {line}")
         ids.add(str(key))

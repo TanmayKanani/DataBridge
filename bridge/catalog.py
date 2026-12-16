@@ -184,6 +184,8 @@ def assess(files):
             issues.append("Confirm classification")
         if name in bad:
             issues.append("Dependency cycle")
+        if not all(f["meta"].values()):
+            issues.append("Complete metadata")
         if issues:
             bad.add(name)
         f["issues"] = issues
@@ -191,8 +193,7 @@ def assess(files):
         upstream = sorted(nx.ancestors(g, name) & bad)
         if upstream:
             f["issues"].append("Review upstream: " + ", ".join(upstream))
-        if not all(f["meta"].values()):
-            f["issues"].append("Complete metadata")
+
         patterns = [p for s in f["sheets"] for p in s["patterns"]]
         f["score"] = dict(
             formulas=round(
