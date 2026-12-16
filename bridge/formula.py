@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+
 from openpyxl.formula import Tokenizer
 from openpyxl.utils import column_index_from_string
 
@@ -12,6 +13,12 @@ PRECEDENCE = {"=": 1, "<>": 1, ">": 1, "<": 1, ">=": 1, "<=": 1, "+": 2, "-": 2,
 class Expr:
     op: str
     args: tuple = ()
+
+    def validate(self, condition=False):
+        if (PRECEDENCE.get(self.op) == 1) != condition:
+            raise ValueError("Comparison required only in IF condition")
+        for i, term in enumerate(self.args):
+            term.validate(self.op == "IF" and i == 0)
 
     def sql(self):
         if not self.args:
@@ -84,4 +91,5 @@ def compile_cell(formula, row, headers, numeric):
     expr = parse()
     if current:
         raise ValueError("Unsupported operator " + current.value)
+    expr.validate()
     return expr.sql(), sorted(deps), constants

@@ -1,14 +1,17 @@
 """Run the pricing contract on DuckDB or an explicitly configured BigQuery dataset."""
 
-import csv, io, re
+import csv
+import io
+import re
 from collections import Counter
 from decimal import Decimal
 from uuid import uuid4
-import duckdb
-from openpyxl import load_workbook
-import sqlglot
 
-SCHEMA = "order_id sku quantity price discount revenue".split()
+import duckdb
+import sqlglot
+from openpyxl import load_workbook
+
+SCHEMA = ["order_id", "sku", "quantity", "price", "discount", "revenue"]
 METRICS = ["quantity", "discount", "revenue"]
 
 
@@ -83,8 +86,8 @@ def execute(rows, rules, inject=False, dataset=None):
     if dataset:
         if not re.fullmatch(r"[a-z][a-z0-9-]+\.[A-Za-z_]\w*", dataset):
             raise ValueError("Use project.dataset")
-        from google.cloud import bigquery as bq
         from google.api_core.retry import Retry
+        from google.cloud import bigquery as bq
 
         client = bq.Client(project=dataset.split(".")[0])
         table = f"{dataset}.stage_{version}"

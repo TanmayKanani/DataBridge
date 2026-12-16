@@ -1,13 +1,18 @@
-import csv, io, os, hashlib, secrets
+import csv
+import hashlib
+import os
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI, HTTPException, UploadFile, Header
+
+from fastapi import FastAPI, Header, HTTPException, UploadFile
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from . import store, pricing
-from .catalog import scan, assess, RULES, FIELDS
-from .demo import generate, LINKS
+
+from . import pricing, store
+from .catalog import FIELDS, RULES, assess, scan
+from .demo import LINKS, generate
 from .report import export
 
 DEMO = "Distributor_Pricing.xlsx"

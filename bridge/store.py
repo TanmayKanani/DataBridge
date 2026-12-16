@@ -1,9 +1,11 @@
 """Single-workspace transactional metadata store. Source bytes stay on disk."""
 
+import json
+import os
+import sqlite3
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
-import os, json, sqlite3
-from datetime import datetime, timezone
 from threading import RLock
 
 ROOT = Path(os.getenv("BRIDGE_HOME", "state"))
@@ -14,7 +16,7 @@ def audit(state, actor, action, subject):
     state["history"].insert(
         0,
         dict(
-            time=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            time=datetime.now(UTC).isoformat(timespec="seconds"),
             actor=actor,
             action=action,
             subject=subject,

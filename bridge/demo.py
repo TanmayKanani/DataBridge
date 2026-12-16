@@ -3,8 +3,9 @@
 import csv
 from decimal import Decimal
 from pathlib import Path
+
 from openpyxl import Workbook
-from openpyxl.styles import PatternFill, Font
+from openpyxl.styles import Font, PatternFill
 from openpyxl.workbook.defined_name import DefinedName
 
 LINKS = {
