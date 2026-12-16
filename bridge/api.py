@@ -90,6 +90,7 @@ def validate(state, name, ledger, inject, dataset=None):
             id=run_id,
             name=name,
             sql=sql,
+            formulas=[p["excel"] for p in rules.values()],
             table=table,
             engine="BigQuery" if dataset else "DuckDB",
             time=stamp,
@@ -281,6 +282,24 @@ def report():
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             headers={"Content-Disposition": "attachment; filename=DataBridge.xlsx"},
         )
+
+
+@app.post("/api/repeat")
+def repeat(id: int):
+    with store.workspace() as state:
+        prior = next((r for r in state["runs"] if r["id"] == id), None)
+        if not prior or not prior["injected"]:
+            raise ValueError("Expected a simulated fault")
+        name = prior["name"]
+        if prior["version"] != state["files"][name]["version"]:
+            raise ValueError("Source changed. Start a new run.")
+        dataset = os.getenv("BQ_DATASET") if prior["engine"] == "BigQuery" else None
+        if prior["engine"] == "BigQuery" and not dataset:
+            raise ValueError("Configure BQ_DATASET")
+        validate(
+            state, name, (store.ROOT / prior["ledger"]).read_bytes(), False, dataset
+        )
+    return True
 
 
 app.mount("/", StaticFiles(directory="ui/dist", html=True, check_dir=False))

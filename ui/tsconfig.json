@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "target": "ES2022",
+    "moduleResolution": "bundler",
+    "module": "ESNext",
+    "strict": true,
+    "skipLibCheck": true
+  },
+  "include": ["app.tsx"]
+}
