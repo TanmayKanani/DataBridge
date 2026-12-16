@@ -44,7 +44,7 @@ def test_full_release(client):
     assert c.get("/api").json()["live"][DEMO] == [2]
     assert decision(c, 2, "Rollback", "Publisher") == 422
     book = load_workbook(BytesIO(c.get("/api/report").content))
-    assert len(book.sheetnames) == 9 and book["Exceptions"].max_row == 151
+    assert len(book.sheetnames) == 10 and book["Exceptions"].max_row == 151
     assert book["Logic"]["D2"].data_type == "s"
 
 
@@ -101,3 +101,22 @@ def test_uploaded_workbook_and_ledger(client):
     ledger = b"order_id,quantity,discount,revenue\nX,100,10,990\n"
     assert client.post(url, files={"ledger": ("ref.csv", ledger)}).is_success
     assert client.get("/api").json()["runs"][0]["passed"]
+
+
+def test_review_workbook(client):
+    assert client.post("/api/repeat?id=1").is_success
+    book = load_workbook(BytesIO(client.get("/api/report").content))
+    overview = book.worksheets[0]
+    assert overview.title == "Overview"
+    assert [overview[f"{col}6"].value for col in "EFGHI"] == [
+        "12 / 12",
+        0,
+        5000000,
+        5000000,
+        0,
+    ]
+    assert overview["I7"].value == -150000
+    assert overview["B11"].hyperlink.location == "Checks!A1"
+    assert book["Exceptions"]["F2"].value == 9000
+    assert book["Exceptions"]["I2"].value == 8000
+    assert all(c.data_type != "f" for sheet in book for row in sheet for c in row)
