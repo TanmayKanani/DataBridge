@@ -1,0 +1,11 @@
+duckdb==2.0.1
+fastapi==0.141.1
+networkx==3.7
+openpyxl==3.1.5
+python-multipart==0.0.32
+uvicorn==0.52.1
+xlsxwriter==3.3.5
+sqlglot==30.40.0
+pytest==9.2.0
+httpx==0.28.1
+defusedxml>=0.7.1
