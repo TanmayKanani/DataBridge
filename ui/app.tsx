@@ -147,7 +147,7 @@ function App() {
       let res = await fetch("/api/" + path, { method: "POST", body, headers });
       if (!res.ok) throw Error(await res.text());
       await refresh();
-      if (path.startsWith("run")) {
+      if (path.startsWith("run") || path.startsWith("repeat")) {
         pick(0);
         move(0);
         go(0);
